@@ -32,6 +32,8 @@
             box-shadow: 4px 0 30px rgba(0, 0, 0, 0.05);
             padding: 30px 20px;
             z-index: 1000;
+            overflow-y: auto; /* ✅ AJOUT: Permet le scroll vertical */
+            overflow-x: hidden; /* ✅ AJOUT: Cache le scroll horizontal */
         }
 
         .logo {
@@ -48,6 +50,7 @@
             font-size: 48px;
             margin-bottom: 10px;
             animation: float 3s ease-in-out infinite;
+            background: no-repeat center/contain;
         }
 
         @keyframes float {
@@ -350,6 +353,25 @@
 
         /* Responsive */
         @media (max-width: 768px) {
+            .sidebar::-webkit-scrollbar {
+                width: 6px;
+            }
+
+            .sidebar::-webkit-scrollbar-track {
+                background: rgba(255, 255, 255, 0.1);
+                border-radius: 10px;
+            }
+
+            .sidebar::-webkit-scrollbar-thumb {
+                background: rgba(147, 197, 253, 0.5);
+                border-radius: 10px;
+            }
+
+            .sidebar::-webkit-scrollbar-thumb:hover {
+                background: rgba(147, 197, 253, 0.7);
+            }
+
+
             .sidebar {
                 width: 100%;
                 height: auto;
@@ -371,8 +393,10 @@
     <!-- Sidebar avec effet glassmorphism -->
     <div class="sidebar">
         <div class="logo">
-            <div class="logo-icon">🦷</div>
-            <h1>Toothly</h1>
+            <div class="logo-icon">
+                <img src="/static/icons/256.png" alt="Toothly logo" width="144" height="144">
+            </div>
+            <h1>Dr. Oussama</h1>
             <p>Cabinet Dentaire</p>
         </div>
 

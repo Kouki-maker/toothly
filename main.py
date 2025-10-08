@@ -2,8 +2,7 @@
 Toothly - Backend FastAPI
 Application de gestion de cabinet dentaire
 """
-
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, UploadFile, File, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +12,31 @@ from datetime import datetime, date
 import sqlite3
 from contextlib import contextmanager
 import os
+import shutil
+
+# Initialisation FastAPI
+app = FastAPI(
+    title="Toothly API",
+    description="API de gestion de cabinet dentaire",
+    version="1.0.0"
+)
+
+# CORS pour permettre les requêtes frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Configuration base de données
+DB_PATH = "toothly.db"
+
+# Configuration uploads (pour les radiographies)
+UPLOAD_DIR = "uploads/radiographies"
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
 
 # Initialisation FastAPI
 app = FastAPI(
@@ -622,6 +646,180 @@ async def delete_rappel(rappel_id: int):
 
         return {"message": "Rappel supprimé avec succès"}
 
+
+# ===== PRESCRIPTIONS =====
+
+@app.get("/api/prescriptions", response_model=List[dict])
+async def get_prescriptions(patient_id: Optional[int] = None):
+    """Récupérer toutes les prescriptions"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        if patient_id:
+            cursor.execute('''
+                SELECT pr.*, p.nom, p.prenom 
+                FROM prescriptions pr
+                JOIN patients p ON pr.patient_id = p.id
+                WHERE pr.patient_id = ?
+                ORDER BY pr.date_prescription DESC
+            ''', (patient_id,))
+        else:
+            cursor.execute('''
+                SELECT pr.*, p.nom, p.prenom 
+                FROM prescriptions pr
+                JOIN patients p ON pr.patient_id = p.id
+                ORDER BY pr.date_prescription DESC
+            ''')
+
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]
+
+
+@app.post("/api/prescriptions", response_model=Prescription)
+async def create_prescription(prescription: PrescriptionBase):
+    """Créer une nouvelle prescription"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('''
+            INSERT INTO prescriptions (patient_id, date_prescription, medicaments, 
+                                     posologie, duree, notes, praticien)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ''', (
+            prescription.patient_id, prescription.date_prescription,
+            prescription.medicaments, prescription.posologie,
+            prescription.duree, prescription.notes, prescription.praticien
+        ))
+        conn.commit()
+
+        prescription_id = cursor.lastrowid
+        cursor.execute('SELECT * FROM prescriptions WHERE id = ?', (prescription_id,))
+        return dict(cursor.fetchone())
+
+
+@app.delete("/api/prescriptions/{prescription_id}")
+async def delete_prescription(prescription_id: int):
+    """Supprimer une prescription"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM prescriptions WHERE id = ?', (prescription_id,))
+        conn.commit()
+
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Prescription non trouvée")
+
+        return {"message": "Prescription supprimée avec succès"}
+
+
+# ===== RADIOGRAPHIES =====
+
+@app.get("/api/radiographies", response_model=List[dict])
+async def get_radiographies(patient_id: Optional[int] = None):
+    """Récupérer toutes les radiographies"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        if patient_id:
+            cursor.execute('''
+                SELECT x.*, p.nom, p.prenom 
+                FROM radiographies x
+                JOIN patients p ON x.patient_id = p.id
+                WHERE x.patient_id = ?
+                ORDER BY x.date_radio DESC
+            ''', (patient_id,))
+        else:
+            cursor.execute('''
+                SELECT x.*, p.nom, p.prenom 
+                FROM radiographies x
+                JOIN patients p ON x.patient_id = p.id
+                ORDER BY x.date_radio DESC
+            ''')
+
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]
+
+
+@app.post("/api/radiographies", response_model=Radiographie)
+async def create_radiographie(radio: RadiographieBase):
+    """Créer une nouvelle radiographie"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('''
+            INSERT INTO radiographies (patient_id, date_radio, type_radio, zone, fichier_path, notes)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (
+            radio.patient_id, radio.date_radio, radio.type_radio,
+            radio.zone, radio.fichier_path, radio.notes
+        ))
+        conn.commit()
+
+        radio_id = cursor.lastrowid
+        cursor.execute('SELECT * FROM radiographies WHERE id = ?', (radio_id,))
+        return dict(cursor.fetchone())
+
+
+@app.delete("/api/radiographies/{radio_id}")
+async def delete_radiographie(radio_id: int):
+    """Supprimer une radiographie"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM radiographies WHERE id = ?', (radio_id,))
+        conn.commit()
+
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Radiographie non trouvée")
+
+        return {"message": "Radiographie supprimée avec succès"}
+
+
+@app.post("/api/radiographies/upload")
+async def upload_radiographie(
+        file: UploadFile = File(...),
+        patient_id: int = Form(...),
+        date_radio: str = Form(...),
+        type_radio: str = Form(...),
+        zone: Optional[str] = Form(None),
+        notes: Optional[str] = Form(None)
+):
+    """Upload d'une radiographie avec fichier"""
+
+    # Générer un nom de fichier unique
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    file_extension = file.filename.split('.')[-1]
+    filename = f"{patient_id}_{timestamp}.{file_extension}"
+    file_path = os.path.join(UPLOAD_DIR, filename)
+
+    # Sauvegarder le fichier
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    # Enregistrer en base de données
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('''
+            INSERT INTO radiographies (patient_id, date_radio, type_radio, zone, fichier_path, notes)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (patient_id, date_radio, type_radio, zone, file_path, notes))
+        conn.commit()
+
+        radio_id = cursor.lastrowid
+        cursor.execute('SELECT * FROM radiographies WHERE id = ?', (radio_id,))
+        return dict(cursor.fetchone())
+
+
+@app.get("/api/radiographies/{radio_id}/image")
+async def get_radiographie_image(radio_id: int):
+    """Récupérer l'image d'une radiographie"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('SELECT fichier_path FROM radiographies WHERE id = ?', (radio_id,))
+        result = cursor.fetchone()
+
+        if not result or not result[0]:
+            raise HTTPException(status_code=404, detail="Image non trouvée")
+
+        file_path = result[0]
+        if not os.path.exists(file_path):
+            raise HTTPException(status_code=404, detail="Fichier non trouvé")
+
+        return FileResponse(file_path)
 
 # ===== STATISTIQUES =====
 
