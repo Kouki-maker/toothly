@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦷 Toothly - Cabinet Dentaire</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #E0F7FA 0%, #F3E5F5 50%, #FFF9C4 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Sidebar moderne avec glassmorphism */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 280px;
+            height: 100vh;
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 4px 0 30px rgba(0, 0, 0, 0.05);
+            padding: 30px 20px;
+            z-index: 1000;
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(100, 200, 255, 0.1);
+        }
+
+        .logo-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .logo h1 {
+            font-size: 28px;
+            color: #4A5568;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .logo p {
+            font-size: 12px;
+            color: #718096;
+            opacity: 0.8;
+        }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            padding: 16px 20px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #4A5568;
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .menu-item:hover {
+            background: rgba(255, 255, 255, 0.5);
+            transform: translateX(5px);
+            box-shadow: 0 8px 20px rgba(100, 150, 255, 0.15);
+        }
+
+        .menu-item.active {
+            background: linear-gradient(135deg, rgba(147, 197, 253, 0.4), rgba(196, 181, 253, 0.4));
+            border-color: rgba(147, 197, 253, 0.6);
+            box-shadow: 0 8px 25px rgba(147, 197, 253, 0.3);
+        }
+
+        .menu-item-icon {
+            font-size: 22px;
+            margin-right: 15px;
+            min-width: 30px;
+        }
+
+        /* Main content */
+        .main-content {
+            margin-left: 280px;
+            padding: 40px;
+            min-height: 100vh;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+        }
+
+        .header h2 {
+            font-size: 36px;
+            color: #2D3748;
+            font-weight: 600;
+        }
+
+        .date-badge {
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(10px);
+            padding: 12px 24px;
+            border-radius: 25px;
+            color: #4A5568;
+            font-size: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Stats cards avec glassmorphism */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 25px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.12);
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-card.blue {
+            background: linear-gradient(135deg, rgba(191, 219, 254, 0.4), rgba(147, 197, 253, 0.4));
+            border-color: rgba(147, 197, 253, 0.6);
+        }
+
+        .stat-card.green {
+            background: linear-gradient(135deg, rgba(167, 243, 208, 0.4), rgba(110, 231, 183, 0.4));
+            border-color: rgba(110, 231, 183, 0.6);
+        }
+
+        .stat-card.pink {
+            background: linear-gradient(135deg, rgba(252, 231, 243, 0.4), rgba(249, 168, 212, 0.4));
+            border-color: rgba(249, 168, 212, 0.6);
+        }
+
+        .stat-card.purple {
+            background: linear-gradient(135deg, rgba(221, 214, 254, 0.4), rgba(196, 181, 253, 0.4));
+            border-color: rgba(196, 181, 253, 0.6);
+        }
+
+        .stat-icon {
+            font-size: 36px;
+            margin-bottom: 15px;
+            display: inline-block;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: #64748B;
+            margin-bottom: 8px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 42px;
+            font-weight: 700;
+            color: #1E293B;
+            line-height: 1;
+        }
+
+        /* Table moderne */
+        .table-container {
+            background: rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(20px);
+            border-radius: 25px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+            margin-bottom: 30px;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .table-header h3 {
+            font-size: 22px;
+            color: #2D3748;
+            font-weight: 600;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #93C5FD, #C4B5FD);
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 15px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(147, 197, 253, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(147, 197, 253, 0.4);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 10px;
+        }
+
+        thead th {
+            text-align: left;
+            padding: 12px 20px;
+            color: #64748B;
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        tbody tr {
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        tbody tr:hover {
+            background: rgba(255, 255, 255, 0.7);
+            transform: scale(1.01);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        tbody td {
+            padding: 18px 20px;
+            color: #2D3748;
+            font-size: 14px;
+        }
+
+        tbody td:first-child {
+            border-radius: 15px 0 0 15px;
+        }
+
+        tbody td:last-child {
+            border-radius: 0 15px 15px 0;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge.success {
+            background: rgba(110, 231, 183, 0.3);
+            color: #059669;
+            border: 1px solid rgba(110, 231, 183, 0.5);
+        }
+
+        .badge.warning {
+            background: rgba(252, 211, 77, 0.3);
+            color: #D97706;
+            border: 1px solid rgba(252, 211, 77, 0.5);
+        }
+
+        .badge.info {
+            background: rgba(147, 197, 253, 0.3);
+            color: #2563EB;
+            border: 1px solid rgba(147, 197, 253, 0.5);
+        }
+
+        /* Animations */
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .stat-card, .table-container {
+            animation: slideIn 0.6s ease-out forwards;
+        }
+
+        .stat-card:nth-child(1) { animation-delay: 0.1s; }
+        .stat-card:nth-child(2) { animation-delay: 0.2s; }
+        .stat-card:nth-child(3) { animation-delay: 0.3s; }
+        .stat-card:nth-child(4) { animation-delay: 0.4s; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+
+            .main-content {
+                margin-left: 0;
+                padding: 20px;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar avec effet glassmorphism -->
+    <div class="sidebar">
+        <div class="logo">
+            <div class="logo-icon">🦷</div>
+            <h1>Toothly</h1>
+            <p>Cabinet Dentaire</p>
+        </div>
+
+        <div class="menu-item active">
+            <span class="menu-item-icon">📊</span>
+            <span>Tableau de bord</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">👥</span>
+            <span>Patients</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">📅</span>
+            <span>Rendez-vous</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">🗓️</span>
+            <span>Calendrier</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">🔔</span>
+            <span>Rappels</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">🦷</span>
+            <span>Traitements</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">📷</span>
+            <span>Radiographies</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">💰</span>
+            <span>Facturation</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">📈</span>
+            <span>Rapports</span>
+        </div>
+        <div class="menu-item">
+            <span class="menu-item-icon">📝</span>
+            <span>Prescriptions</span>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="header">
+            <h2>📊 Tableau de Bord</h2>
+            <div class="date-badge">📅 Aujourd'hui: 08 Octobre 2025</div>
+        </div>
+
+        <!-- Stats Cards avec glassmorphism -->
+        <div class="stats-grid">
+            <div class="stat-card blue">
+                <div class="stat-icon">👥</div>
+                <div class="stat-label">Total Patients</div>
+                <div class="stat-value">0</div>
+            </div>
+
+            <div class="stat-card green">
+                <div class="stat-icon">📅</div>
+                <div class="stat-label">RDV Aujourd'hui</div>
+                <div class="stat-value">0</div>
+            </div>
+
+            <div class="stat-card pink">
+                <div class="stat-icon">💰</div>
+                <div class="stat-label">Factures Impayées</div>
+                <div class="stat-value">0</div>
+            </div>
+
+            <div class="stat-card purple">
+                <div class="stat-icon">🗓️</div>
+                <div class="stat-label">RDV Cette Semaine</div>
+                <div class="stat-value">0</div>
+            </div>
+        </div>
+
+        <!-- Table avec effet glassmorphism -->
+        <div class="table-container">
+            <div class="table-header">
+                <h3>📅 Prochains Rendez-vous</h3>
+                <button class="btn">➕ Nouveau RDV</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date/Heure</th>
+                        <th>Patient</th>
+                        <th>Type</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="4" style="text-align: center; padding: 40px; color: #64748B;">
+                            Aucun rendez-vous à afficher. Ajoutez votre premier patient pour commencer !
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        // Animations supplémentaires
+        document.querySelectorAll('.stat-card').forEach(card => {
+            card.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-8px) scale(1.02)';
+            });
+
+            card.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0) scale(1)';
+            });
+        });
+
+        // Ajouter les styles pour les animations
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from {
+                    opacity: 0;
+                    transform: translateX(100px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateX(0);
+                }
+            }
+
+            @keyframes slideOut {
+                from {
+                    opacity: 1;
+                    transform: translateX(0);
+                }
+                to {
+                    opacity: 0;
+                    transform: translateX(100px);
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
