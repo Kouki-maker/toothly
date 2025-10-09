@@ -2,17 +2,25 @@
 Toothly - Backend FastAPI
 Application de gestion de cabinet dentaire
 """
-from fastapi import FastAPI, HTTPException, Depends, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 from typing import Optional, List
-from datetime import datetime, date
-import sqlite3
-from contextlib import contextmanager
+from datetime import datetime
 import os
 import shutil
+
+from database import get_db, init_database
+from models import (
+    PatientBase, Patient,
+    RendezVousBase, RendezVous,
+    TraitementBase, Traitement,
+    FactureBase, Facture,
+    PrescriptionBase, Prescription,
+    RadiographieBase, Radiographie,
+    RappelBase, Rappel
+)
 
 # Initialisation FastAPI
 app = FastAPI(
@@ -29,9 +37,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configuration base de données
-DB_PATH = "toothly.db"
 
 # Configuration uploads (pour les radiographies)
 UPLOAD_DIR = "uploads/radiographies"
@@ -39,11 +44,14 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
 # Initialisation FastAPI
-app = FastAPI(
-    title="Toothly API",
-    description="API de gestion de cabinet dentaire",
-    version="1.0.0"
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # In production, specify your domains
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
+
 
 # CORS pour permettre les requêtes frontend
 app.add_middleware(
@@ -54,251 +62,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configuration base de données
-DB_PATH = "toothly.db"
-
-# ============= MODÈLES PYDANTIC =============
-
-class PatientBase(BaseModel):
-    nom: str
-    prenom: str
-    date_naissance: Optional[str] = None
-    sexe: Optional[str] = None
-    telephone: Optional[str] = None
-    email: Optional[str] = None
-    adresse: Optional[str] = None
-    ville: Optional[str] = None
-    code_postal: Optional[str] = None
-    numero_securite_sociale: Optional[str] = None
-    mutuelle: Optional[str] = None
-    numero_mutuelle: Optional[str] = None
-    allergies: Optional[str] = None
-    maladies_chroniques: Optional[str] = None
-    medicaments: Optional[str] = None
-    groupe_sanguin: Optional[str] = None
-    notes_medicales: Optional[str] = None
-
-class Patient(PatientBase):
-    id: int
-    date_creation: str
-    derniere_visite: Optional[str] = None
-
-class RendezVousBase(BaseModel):
-    patient_id: int
-    date_heure: str
-    duree: int = 30
-    type_consultation: str
-    motif: Optional[str] = None
-    statut: str = "prévu"
-    salle: Optional[str] = None
-    praticien: Optional[str] = None
-    notes: Optional[str] = None
-
-class RendezVous(RendezVousBase):
-    id: int
-    rappel_envoye: int = 0
-
-class TraitementBase(BaseModel):
-    patient_id: int
-    date_soin: str
-    dent_numero: Optional[str] = None
-    type_soin: str
-    description: Optional[str] = None
-    cout: Optional[float] = None
-    statut: str = "en cours"
-    praticien: Optional[str] = None
-    notes: Optional[str] = None
-
-class Traitement(TraitementBase):
-    id: int
-
-class FactureBase(BaseModel):
-    patient_id: int
-    numero_facture: str
-    date_facture: str
-    montant_total: float
-    montant_paye: float = 0
-    statut_paiement: str = "impayé"
-    mode_paiement: Optional[str] = None
-    notes: Optional[str] = None
-
-class Facture(FactureBase):
-    id: int
-
-class PrescriptionBase(BaseModel):
-    patient_id: int
-    date_prescription: str
-    medicaments: str
-    posologie: Optional[str] = None
-    duree: Optional[str] = None
-    notes: Optional[str] = None
-    praticien: Optional[str] = None
-
-class Prescription(PrescriptionBase):
-    id: int
-
-class RadiographieBase(BaseModel):
-    patient_id: int
-    date_radio: str
-    type_radio: str
-    zone: Optional[str] = None
-    fichier_path: Optional[str] = None
-    notes: Optional[str] = None
-
-class Radiographie(RadiographieBase):
-    id: int
-
-class RappelBase(BaseModel):
-    patient_id: int
-    date_rappel: str
-    type_rappel: str
-    message: Optional[str] = None
-    statut: str = "en attente"
-
-class Rappel(RappelBase):
-    id: int
-    envoye_le: Optional[str] = None
-
 # ============= GESTION BASE DE DONNÉES =============
 
-@contextmanager
-def get_db():
-    """Context manager pour la connexion à la base de données"""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    try:
-        yield conn
-    finally:
-        conn.close()
-
-def init_database():
-    """Initialiser la base de données"""
-    with get_db() as conn:
-        cursor = conn.cursor()
-
-        # Table Patients
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS patients (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nom TEXT NOT NULL,
-                prenom TEXT NOT NULL,
-                date_naissance DATE,
-                sexe TEXT,
-                telephone TEXT,
-                email TEXT,
-                adresse TEXT,
-                ville TEXT,
-                code_postal TEXT,
-                numero_securite_sociale TEXT,
-                mutuelle TEXT,
-                numero_mutuelle TEXT,
-                allergies TEXT,
-                maladies_chroniques TEXT,
-                medicaments TEXT,
-                groupe_sanguin TEXT,
-                notes_medicales TEXT,
-                date_creation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                derniere_visite DATE
-            )
-        ''')
-
-        # Table Rendez-vous
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS rendez_vous (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                patient_id INTEGER,
-                date_heure TIMESTAMP NOT NULL,
-                duree INTEGER DEFAULT 30,
-                type_consultation TEXT,
-                motif TEXT,
-                statut TEXT DEFAULT 'prévu',
-                salle TEXT,
-                praticien TEXT,
-                notes TEXT,
-                rappel_envoye INTEGER DEFAULT 0,
-                FOREIGN KEY (patient_id) REFERENCES patients (id)
-            )
-        ''')
-
-        # Table Traitements
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS traitements (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                patient_id INTEGER,
-                date_soin DATE NOT NULL,
-                dent_numero TEXT,
-                type_soin TEXT NOT NULL,
-                description TEXT,
-                cout REAL,
-                statut TEXT DEFAULT 'en cours',
-                praticien TEXT,
-                notes TEXT,
-                FOREIGN KEY (patient_id) REFERENCES patients (id)
-            )
-        ''')
-
-        # Table Radiographies
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS radiographies (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                patient_id INTEGER,
-                date_radio DATE NOT NULL,
-                type_radio TEXT,
-                zone TEXT,
-                fichier_path TEXT,
-                notes TEXT,
-                FOREIGN KEY (patient_id) REFERENCES patients (id)
-            )
-        ''')
-
-        # Table Factures
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS factures (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                patient_id INTEGER,
-                numero_facture TEXT UNIQUE,
-                date_facture DATE NOT NULL,
-                montant_total REAL NOT NULL,
-                montant_paye REAL DEFAULT 0,
-                statut_paiement TEXT DEFAULT 'impayé',
-                mode_paiement TEXT,
-                notes TEXT,
-                FOREIGN KEY (patient_id) REFERENCES patients (id)
-            )
-        ''')
-
-        # Table Prescriptions
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS prescriptions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                patient_id INTEGER,
-                date_prescription DATE NOT NULL,
-                medicaments TEXT NOT NULL,
-                posologie TEXT,
-                duree TEXT,
-                notes TEXT,
-                praticien TEXT,
-                FOREIGN KEY (patient_id) REFERENCES patients (id)
-            )
-        ''')
-
-        # Table Rappels
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS rappels (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                patient_id INTEGER,
-                date_rappel DATE NOT NULL,
-                type_rappel TEXT,
-                message TEXT,
-                statut TEXT DEFAULT 'en attente',
-                envoye_le TIMESTAMP,
-                FOREIGN KEY (patient_id) REFERENCES patients (id)
-            )
-        ''')
-
-        conn.commit()
-
-# Initialiser la base au démarrage
 @app.on_event("startup")
 async def startup_event():
     init_database()
@@ -470,6 +235,42 @@ async def create_rendez_vous(rdv: RendezVousBase):
         rdv_id = cursor.lastrowid
         cursor.execute('SELECT * FROM rendez_vous WHERE id = ?', (rdv_id,))
         return dict(cursor.fetchone())
+
+@app.put("/api/rendez-vous/{rdv_id}", response_model=RendezVous)
+async def update_rendez_vous(rdv_id: int, rdv: RendezVousBase):
+    """Mettre à jour un rendez-vous"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('''
+            UPDATE rendez_vous SET 
+                patient_id=?, date_heure=?, duree=?, type_consultation=?,
+                motif=?, statut=?, salle=?, praticien=?, notes=?
+            WHERE id=?
+        ''', (
+            rdv.patient_id, rdv.date_heure, rdv.duree, rdv.type_consultation,
+            rdv.motif, rdv.statut, rdv.salle, rdv.praticien, rdv.notes,
+            rdv_id
+        ))
+        conn.commit()
+
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Rendez-vous non trouvé")
+
+        cursor.execute('SELECT * FROM rendez_vous WHERE id = ?', (rdv_id,))
+        return dict(cursor.fetchone())
+
+@app.delete("/api/rendez-vous/{rdv_id}")
+async def delete_rendez_vous(rdv_id: int):
+    """Supprimer un rendez-vous"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM rendez_vous WHERE id = ?', (rdv_id,))
+        conn.commit()
+
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Rendez-vous non trouvé")
+
+        return {"message": "Rendez-vous supprimé avec succès"}
 
 # ===== TRAITEMENTS =====
 
@@ -912,6 +713,67 @@ async def get_revenus_stats():
             "revenus_par_mois": revenus_par_mois
         }
 
+
+
+PRIVACY_HTML = """
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Politique de confidentialité – Toothly</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="index,follow">
+  <style>
+    :root { --w: 800px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"; line-height: 1.6; margin: 0; }
+    main { max-width: var(--w); margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.8rem; margin: 0 0 0.75rem; }
+    h2 { font-size: 1.15rem; margin-top: 1.5rem; }
+    p, li { color: #222; }
+    .muted { color: #666; font-size: 0.95rem; }
+    a { color: inherit; text-decoration: underline; }
+    footer { margin-top: 2rem; font-size: 0.9rem; color: #666; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Politique de confidentialité de Toothly</h1>
+    <p class="muted"><strong>Date d’entrée en vigueur&nbsp;:</strong> 9 octobre 2025</p>
+
+    <h2>1) Présentation</h2>
+    <p><strong>Éditeur&nbsp;:</strong> Toothly Apps («&nbsp;Toothly Apps&nbsp;»). Contact&nbsp;: <a href="mailto:privacy@toothly.app">privacy@toothly.app</a>. Pays&nbsp;: France.</p>
+
+    <h2>2) Données collectées</h2>
+    <p><strong>Nous ne collectons, ne stockons ni ne partageons aucune donnée personnelle sur nos serveurs.</strong></p>
+    <p>Toutes les données générées par l’application restent <strong>localement</strong> sur votre appareil. Nous n’y avons pas accès.</p>
+
+    <h2>3) Suivi et tiers</h2>
+    <p>Nous n’utilisons <strong>aucun</strong> outil d’analyse, de publicité ou de suivi tiers. Aucun pistage inter-sites/inter-apps.</p>
+
+    <h2>4) Journaux et diagnostics</h2>
+    <p>Nous ne recevons pas de rapports d’erreur automatiquement. Si vous nous contactez, les informations transmises servent uniquement à traiter votre demande.</p>
+
+    <h2>5) Mineurs</h2>
+    <p>L’app n’est pas destinée aux enfants de moins de 13/16 ans. Nous ne collectons pas sciemment de données d’enfants.</p>
+
+    <h2>6) Modifications</h2>
+    <p>Nous mettrons à jour cette page en cas d’évolution et indiquerons la nouvelle date d’entrée en vigueur.</p>
+
+    <h2>7) Contact</h2>
+    <p>Pour toute question, écrivez-nous à&nbsp;: <a href="mailto:privacy@toothly.app">privacy@toothly.app</a>.</p>
+
+    <footer class="muted">
+      Remarque App Store&nbsp;: dans App Store Connect, sélectionnez «&nbsp;Données non collectées&nbsp;» si cette politique s’applique toujours.
+    </footer>
+  </main>
+</body>
+</html>
+"""
+
+
+@app.get("/politique-confidentialite", response_class=HTMLResponse)
+def privacy_fr():
+    return PRIVACY_HTML
 
 # Lancer avec: uvicorn main:app --reload
 if __name__ == "__main__":
