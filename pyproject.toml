@@ -1,0 +1,16 @@
+[tool.briefcase]
+project_name = "Toothly"
+bundle = "com.kouki.toothly"
+version = "0.0.1"
+description = "macOS Dental App"
+sources = ["."]
+license = "Proprietary"
+
+[tool.briefcase.app.toothly]
+formal_name = "Toothly"
+app_name = "toothly"
+requires = [
+    "fastapi",
+    "uvicorn",
+    "pywebview",
+]
